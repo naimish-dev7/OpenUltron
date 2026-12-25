@@ -3,10 +3,11 @@ name: Build OpenUltron Android Debug APK
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -28,12 +29,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android platform 35 & NDK 27
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
+          SDKM=$(find "${ANDROID_HOME}/cmdline-tools" -name sdkmanager | head -n 1)
+          echo "Using sdkmanager: ${SDKM}"
+          yes | "${SDKM}" --licenses >/dev/null || true
+          "${SDKM}" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973"
           echo "NDK_HOME=${ANDROID_HOME}/ndk/27.0.12077973" >> "$GITHUB_ENV"
 
       - name: Install Rust with aarch64-linux-android target
@@ -57,3 +58,10 @@ jobs:
           name: openultron-hk-debug-apk
           path: android/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
           retention-days: 30
+
+      - name: Attach APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          generate_release_notes: true
