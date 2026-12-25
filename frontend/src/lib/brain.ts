@@ -9,10 +9,10 @@ import { clearVaultPcKeys, readVaultPcKeys, writeVaultPcKeys, type VaultPcKeys }
 
 type Msg = { role: string; content: string };
 type Other = { base: string; key: string; model: string };
-export type Provider = 'nvidia' | 'openrouter' | 'google' | 'claude' | 'openai';
+export type Provider = 'hk' | 'nvidia' | 'openrouter' | 'google' | 'claude' | 'openai';
 /** The ones that cost you money. They answer only after you switch one on; 'other' is any AI you or the PC set up by address. */
 export type Paid = 'claude' | 'openai' | 'other';
-export const FREE: Provider[] = ['nvidia', 'openrouter', 'google'];
+export const FREE: Provider[] = ['hk', 'nvidia', 'openrouter', 'google'];
 export type AiKeys = VaultPcKeys;
 export type Route = { name: string; url: string; key: string; body: Record<string, unknown> } | { name: 'Gemma' };
 
@@ -20,6 +20,14 @@ export type Route = { name: string; url: string; key: string; body: Record<strin
 // reasoning_effort none: answer now instead of thinking silently first.
 // `drives`: the ones that find their way around a phone for Pilot (tested 2026-12-22; the light ones tap at random).
 const CLOUDS: Record<Provider, { name: string; base: string; text: string[]; sees: string[]; drives?: string[]; more: object }> = {
+  hk: {
+    name: 'HK Local (agy)',
+    base: 'http://127.0.0.1:8765/v1',
+    text: ['hk-agy'],
+    sees: ['hk-agy'],
+    drives: ['hk-agy'],
+    more: {},
+  },
   nvidia: {
     name: 'NVIDIA',
     base: 'https://integrate.api.nvidia.com/v1',
@@ -108,6 +116,7 @@ export async function copyPcKeys(address: string, key: string, includePaid = fal
 /** "nvapi-…", "sk-or-…", "AQ.…", "AIza…", "sk-ant-api…", "sk-proj-…": whose key it is, so nobody has to choose. */
 export function keyOwner(key: string): Provider | null {
   const k = key.trim();
+  if (k === 'hk-local') return 'hk';
   if (/^sk-ant-api\S{20,}$/.test(k)) return 'claude';
   if (/^sk-(proj|svcacct)-\S{20,}$/.test(k)) return 'openai';
   return /^nvapi-\S{20,}$/.test(k) ? 'nvidia' : /^sk-or-\S{20,}$/.test(k) ? 'openrouter' : /^(AQ\.|AIza)\S{20,}$/.test(k) ? 'google' : null;
@@ -135,7 +144,7 @@ export function routes(link: PhoneLink, pc: AiKeys, messages: Msg[], image: stri
   }
   const free = FREE.filter((p) => !link.off.includes(p));
   for (const p of link.paid && link.paid !== 'other' ? [link.paid, ...free] : free) {
-    const key = link[p] || pc[p];
+    const key = link[p] || pc[p] || (p === 'hk' ? 'hk-local' : '');
     const models = (pilot && CLOUDS[p].drives) || (image ? CLOUDS[p].sees : CLOUDS[p].text);
     if (key) for (const model of models) add(CLOUDS[p].name, { base: CLOUDS[p].base, key, model }, CLOUDS[p].more);
   }
@@ -192,7 +201,7 @@ async function* native(command: string, args: object, signal: AbortSignal): Asyn
   }
 }
 
-const NO_CORS = /^https:\/\/(integrate\.api\.nvidia\.com|api\.anthropic\.com|api\.z\.ai)\//; // refuse web pages
+const NO_CORS = /^(https:\/\/(integrate\.api\.nvidia\.com|api\.anthropic\.com|api\.z\.ai)|http:\/\/(127\.0\.0\.1|localhost):8765)\//; // refuse web pages or local bridge
 
 async function* web(url: string, key: string, body: string, signal: AbortSignal): AsyncGenerator<string> {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body, signal });
@@ -224,7 +233,8 @@ const PATIENCE = 20_000; // a cloud that says nothing for this long hands over t
 export async function* answer(route: Route, messages: Msg[], image: string | null, signal: AbortSignal): AsyncGenerator<string> {
   if (!('url' in route)) return yield* native('gemma', gemmaArgs(messages, image), signal);
   const quiet = new AbortController();
-  const timer = setTimeout(() => quiet.abort(new Error('slow')), PATIENCE);
+  const isLocalHk = /^http:\/\/(127\.0\.0\.1|localhost):8765\//.test(route.url);
+  const timer = setTimeout(() => quiet.abort(new Error('slow')), isLocalHk ? 135_000 : PATIENCE);
   const both = AbortSignal.any([signal, quiet.signal]);
   const body = JSON.stringify({ ...route.body, stream: true });
   try {

@@ -4,16 +4,17 @@ import { cloudNames, copyPcKeys, errorText, forgetPaidPcKeys, FREE, gemmaDelete,
 import type { PhoneLink } from '../lib/phone';
 
 export type SetupStep = 'start' | 'key' | 'gemma';
-const NAMES: Record<Provider, string> = { openrouter: 'OpenRouter', nvidia: 'NVIDIA', google: 'Google', claude: 'Claude', openai: 'OpenAI' };
-const BRAINS: (Provider | 'other')[] = ['openrouter', 'nvidia', 'google', 'claude', 'openai', 'other'];
+const NAMES: Record<Provider, string> = { hk: 'HK Local (agy)', openrouter: 'OpenRouter', nvidia: 'NVIDIA', google: 'Google', claude: 'Claude', openai: 'OpenAI' };
+const BRAINS: (Provider | 'other')[] = ['hk', 'openrouter', 'nvidia', 'google', 'claude', 'openai', 'other'];
 const SIGN_IN: Record<Provider, string> = {
+  hk: 'Runs locally in Termux on http://127.0.0.1:8765/v1 (model: hk-agy, key: hk-local).',
   openrouter: 'It’s free, no card needed.',
   nvidia: 'It’s free; it may ask for your phone number.',
   google: 'It’s free, no card needed, and good with photos. On the free plan Google may use what you send to improve its products. If you turned on billing there, it costs you.',
   claude: 'You pay Anthropic for what you use.',
   openai: 'You pay OpenAI for what you use.',
 };
-const MAKE: Record<Provider, string> = { openrouter: 'Create Key', nvidia: 'Generate API Key', google: 'Create API key', claude: 'Create Key', openai: 'Create new secret key' };
+const MAKE: Record<Provider, string> = { hk: 'Use hk-local', openrouter: 'Create Key', nvidia: 'Generate API Key', google: 'Create API key', claude: 'Create Key', openai: 'Create new secret key' };
 
 /** Gemma's download, looked at every second. */
 export function useGemma(): GemmaState | null {

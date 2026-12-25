@@ -23,6 +23,7 @@ export type PhoneLink = {
   cloudKey: string;
   cloudModel: string;
   standalone: boolean; // chosen in Settings: never use the PC
+  hk: string; // local Termux HK (agy) OpenAI bridge key ("hk-local")
   nvidia: string; // free keys, added in the setup screen (lib/brain.ts)
   openrouter: string;
   google: string;
@@ -42,6 +43,7 @@ const DEFAULTS: PhoneLink = {
   cloudKey: '',
   cloudModel: 'google/gemini-2.5-flash',
   standalone: false,
+  hk: 'hk-local',
   nvidia: '',
   openrouter: '',
   google: '',

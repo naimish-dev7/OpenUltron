@@ -95,7 +95,13 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
     fun cloud(invoke: Invoke) {
         val args = invoke.parseArgs(CloudArgs::class.java)
         val uri = Uri.parse(args.url)
-        if (uri.scheme != "https" || uri.authority !in CLOUDS || uri.path?.endsWith("/chat/completions") != true)
+        val isLocalHk = uri.scheme == "http" &&
+            (uri.authority == "127.0.0.1:8765" || uri.authority == "localhost:8765") &&
+            uri.path?.endsWith("/chat/completions") == true
+        val isKnownCloud = uri.scheme == "https" &&
+            uri.authority in CLOUDS &&
+            uri.path?.endsWith("/chat/completions") == true
+        if (!isLocalHk && !isKnownCloud)
             return invoke.reject("Not an AI service Ultron knows")
         work.execute {
             var c: HttpURLConnection? = null
@@ -105,7 +111,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
                 stopNow = { work.execute { conn.disconnect() } }
                 conn.instanceFollowRedirects = false // the key goes nowhere else
                 conn.connectTimeout = 10_000
-                conn.readTimeout = 30_000
+                conn.readTimeout = if (isLocalHk) 135_000 else 30_000
                 conn.requestMethod = "POST"
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json")
